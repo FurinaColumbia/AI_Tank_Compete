@@ -34,7 +34,12 @@ def files():
     for directory, suffix in [('engine','py'), ('bots','py'), ('arena','py'),
                               ('web','html'), ('web','js'), ('web','css'), ('licenses','txt')]:
         paths.extend(p.relative_to(ROOT).as_posix() for p in (ROOT/directory).glob('*.'+suffix))
-    return {key: (ROOT/key).read_bytes().replace(b'\r\n', b'\n') for key in sorted(paths)}
+    data = {key: (ROOT/key).read_bytes().replace(b'\r\n', b'\n') for key in sorted(paths)}
+    # The extracted kit has its own entry point and does not need organizer documents.
+    intro = ROOT/'player_kit/README.md'
+    if intro.is_file():
+        data['README.md'] = intro.read_bytes().replace(b'\r\n', b'\n')
+    return data
 
 
 def sha(data):

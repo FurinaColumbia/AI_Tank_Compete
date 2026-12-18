@@ -24,6 +24,10 @@ jobs:
           python-version: '3.13.9'
       - run: python -V
       - run: python -m unittest discover -s tests -v
+      - if: runner.os == 'Windows'
+        name: Verify Windows quick start without opening a browser
+        shell: cmd
+        run: call QuickStart.cmd --check
       - run: python compete.py kit
       - run: python -m zipfile -e out/player_kit.zip out/kit
       - working-directory: out/kit/workspace
@@ -42,6 +46,9 @@ jobs:
       - if: runner.os == 'Linux'
         name: Check offline replay in Chrome
         run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends fonts-noto-cjk
+          fc-match -f '%{family}' ':lang=zh-cn' | grep -i Noto
           python -m pip install playwright==1.51.0
           python tests/browser_check.py out/demo/index.html
       - if: runner.os == 'Linux'
