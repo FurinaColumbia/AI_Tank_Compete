@@ -1,0 +1,71 @@
+name: Arena checks
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  PYTHONUTF8: '1'
+jobs:
+  practice:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.9'
+      - run: python -V
+      - run: python -m unittest discover -s tests -v
+      - run: python compete.py kit
+      - run: python -m zipfile -e out/player_kit.zip out/kit
+      - working-directory: out/kit/workspace
+        run: |
+          python compete.py check-kit
+          python compete.py practice --a bot.py --b easy --maps 1 --trust-local
+      - run: python compete.py practice --a hard --b medium --maps 100 --jobs 4 --out out/demo
+      - run: python compete.py verify out/demo
+      - uses: actions/upload-artifact@v4
+        with:
+          name: practice-${{ matrix.os }}
+          path: |
+            out/demo/index.html
+            out/demo/summary.json
+            out/player_kit.zip
+      - if: runner.os == 'Linux'
+        name: Check offline replay in Chrome
+        run: |
+          python -m pip install playwright==1.51.0
+          python tests/browser_check.py out/demo/index.html
+      - if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-checks
+          path: out/*.png
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13.9'
+      - run: docker pull python:3.13.9-slim
+      - name: Test two isolated template processes
+        run: |
+          python - <<'PY'
+          from arena.match import play, replay
+          record = play(['player_kit/bot_template.py'] * 2, 5, 'mixed', image='python:3.13.9-slim')
+          assert not any(record['faults']), record['faults']
+          replay(record, False)
+          print('Isolated template game OK')
+          PY

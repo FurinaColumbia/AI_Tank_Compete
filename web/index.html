@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>折线对决 · 坦克竞技场</title>
+<style>/* STYLE */</style>
+</head>
+<body>
+<header>
+ <div class="top inner">
+  <div class="brand"><span class="logo"><b></b></span>折线对决</div>
+  <nav><button class="active" id="watch">精彩回放</button><button id="analysis">赛事分析</button></nav>
+  <div id="meta"></div>
+ </div>
+</header>
+<main class="inner">
+ <section class="score">
+  <div class="player left"><canvas id="avatar0" width="128" height="100"></canvas><div><strong id="name0"></strong><small id="wins0"></small></div></div>
+  <div class="numbers"><b id="score0"></b><div><small>总积分</small><span id="draws"></span></div><b id="score1"></b></div>
+  <div class="player right"><canvas id="avatar1" width="128" height="100"></canvas><div><strong id="name1"></strong><small id="wins1"></small></div></div>
+ </section>
+ <div id="replays">
+  <section class="player-box">
+   <div class="game-head">
+    <div><b id="gameid"></b><span id="map"></span></div>
+    <span class="outcome" id="outcome"></span>
+    <button id="trail" aria-pressed="true"><i></i>弹道</button>
+   </div>
+   <div class="arena"><canvas id="field" width="1500" height="1050" aria-label="迷宫坦克对战轨迹"></canvas></div>
+   <div id="notice" aria-live="polite"></div>
+   <div class="controls">
+    <div id="progress"><div class="rail"><div id="fill"></div><div id="markers"></div></div><input aria-label="回放时间" type="range" id="seek" min="0" step="1" value="0"></div>
+    <div class="buttons">
+     <button id="start" title="回到开局" aria-label="回到开局">↺</button>
+     <button id="back" title="上一帧（←）" aria-label="上一帧"><i class="previous"></i></button>
+     <button id="play" aria-label="播放" title="播放或暂停（空格）"><i class="play"></i></button>
+     <button id="next" title="下一帧（→）" aria-label="下一帧"><i class="next"></i></button>
+     <output id="time"></output>
+     <select id="speed" aria-label="播放速度"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option><option value="4">4×</option></select>
+     <button id="advance" title="下一局">下一局 ›</button>
+    </div>
+   </div>
+  </section>
+  <aside>
+    <div class="list-head"><h2>精选对局 <span id="count"></span></h2><select id="filter" aria-label="筛选回放"><option value="all">全部</option></select></div>
+    <div id="list"></div>
+  </aside>
+ </div>
+ <section id="stats" hidden>
+  <div class="chart"><h2>胜平负分布</h2><div id="bar"></div><div id="legend"></div><p id="details"></p></div>
+  <div class="tables"><div><h2>选手表现</h2><table id="players"></table></div><div><h2>各类地图积分</h2><table id="families"></table><p>同一张地图双方交换出生位各赛一局。胜局 1 分，平局各 0.5 分。</p></div></div>
+  <div class="chart" style="margin-top:18px"><h2>地图尺寸与交战表现</h2><table id="sizes"></table></div>
+ </section>
+</main>
+<script id="data" type="application/json">/* DATA */</script>
+<script>/* APP */</script>
+</body>
+</html>
