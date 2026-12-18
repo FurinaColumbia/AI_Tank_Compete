@@ -33,7 +33,7 @@ class League(unittest.TestCase):
             decode(18)
 
     def test_pairing_replay_and_tampering(self):
-        a,b = pair((4, ['medium','hard'], 888, None, False))
+        a,b = pair((4, ['medium','hard'], 888, False))
         self.assertEqual((a['id'],b['id']), (9,10))
         self.assertEqual(a['size'],b['size'])
         self.assertEqual(replay(a).board, replay(b).board)
@@ -49,7 +49,7 @@ class League(unittest.TestCase):
 
     def test_levels_and_highlights(self):
         rows = [r for k,level in enumerate(['easy','medium','hard'])
-                for r in pair((k, [level, 'medium'], k*123, None, False))]
+                for r in pair((k, [level, 'medium'], k*123, False))]
         self.assertFalse(any(any(r['faults']) for r in rows))
         self.assertEqual(len(highlights(rows, 12)), 6)
         self.assertEqual(len(highlights(rows, 2)), 2)
@@ -85,10 +85,9 @@ class League(unittest.TestCase):
             compete.freeze(folder,TEMPLATE,TEMPLATE)
             with self.assertRaises(ValueError):
                 compete.freeze(folder,TEMPLATE,TEMPLATE)
-            args = argparse.Namespace(folder=folder)
-            with patch('compete.shutil.which',return_value=None):
-                with self.assertRaisesRegex(ValueError, 'Docker'):
-                    compete.official(args)
+            args = argparse.Namespace(folder=folder, trust_local=False)
+            with self.assertRaisesRegex(ValueError, 'trust-local'):
+                compete.official(args)
             (folder/'sealed/A.py').write_text('# changed')
             with self.assertRaisesRegex(ValueError, 'Seal mismatch'):
                 compete.official(args)
@@ -123,6 +122,26 @@ class Submissions(unittest.TestCase):
         r = play([TEMPLATE,'medium'], 5, 'mixed')
         self.assertFalse(any(r['faults']))
         replay(r, False)
+
+    def test_worker_restrictions(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            bot = Path(tmp)/'bot.py'
+            bot.write_text("""import random, math, heapq, json
+from collections import deque
+import socket, os
+def reset(config, seed):
+    random.seed(seed)
+    for f in (lambda: socket.socket(), lambda: open('worker.py'), lambda: open('file','w')):
+        try:
+            f()
+        except PermissionError:
+            continue
+        raise RuntimeError('expected access restriction')
+def decide(observation):
+    return dict(move=0, turn=0, shoot=False)
+""")
+            result = play([str(bot), 'medium'], 5, 'mixed')
+            self.assertFalse(any(result['faults']))
 
     def test_faults(self):
         with tempfile.TemporaryDirectory() as tmp:

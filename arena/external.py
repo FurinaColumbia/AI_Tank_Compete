@@ -1,4 +1,4 @@
-"""Isolated JSON transport. Plain local mode is for trusted practice files only."""
+"""JSON transport for reviewed local Python files. Windows workers have job limits."""
 import json
 import os
 from pathlib import Path
@@ -8,7 +8,6 @@ import subprocess
 import sys
 import tempfile
 import threading
-import uuid
 
 from .protocol import validate, BotFault
 
@@ -17,35 +16,23 @@ WALL, START_WALL = .30, 15.
 
 
 class External:
-    def __init__(self, path, image=None, debug=False):
+    def __init__(self, path, debug=False):
         self.tmp = tempfile.TemporaryDirectory(prefix='prism-bot-')
-        self.proc = self.container = None
+        self.proc = self.release_job = self.reader = None
         folder = Path(self.tmp.name).resolve()
         try:
             shutil.copyfile(path, folder/'bot.py')
             shutil.copyfile(Path(__file__).with_name('worker.py'), folder/'worker.py')
             self.lines = queue.Queue(2)
             self.step_ns = 0
-            if image:
-                # Only the two files above are exposed. The host repository and credentials
-                # never enter the container. Use a preinstalled image ID, never pull.
-                self.container = 'prism-'+uuid.uuid4().hex
-                folder.chmod(0o755)
-                for p in folder.iterdir():
-                    p.chmod(0o644)
-                command = ['docker', 'run', '--rm', '-i', '--pull=never', '--name', self.container,
-                           '--network', 'none', '--read-only', '--cpus', '1', '--memory', '256m',
-                           '--memory-swap', '256m', '--pids-limit', '32', '--cap-drop', 'ALL',
-                           '--security-opt', 'no-new-privileges', '--user', '65534:65534',
-                           '--mount', f'type=bind,source={folder},target=/contest,readonly',
-                           '--workdir', '/contest', image, 'python', '-I', '-B', '-u', 'worker.py']
-                env = None
-            else:
-                command = [sys.executable, '-I', '-B', '-u', 'worker.py']
-                env = {k: os.environ[k] for k in ('SystemRoot', 'WINDIR', 'PATH', 'LANG', 'TMP', 'TEMP')
-                       if k in os.environ}
+            command = [sys.executable, '-I', '-B', '-S', '-u', 'worker.py']
+            env = {k: os.environ[k] for k in ('SystemRoot', 'WINDIR', 'LANG', 'TMP', 'TEMP')
+                   if k in os.environ}
             self.proc = subprocess.Popen(command, cwd=folder, env=env, stdin=subprocess.PIPE,
                                          stdout=subprocess.PIPE, stderr=None if debug else subprocess.DEVNULL)
+            if sys.platform == 'win32':
+                from .winjob import bind
+                self.release_job = bind(self.proc)
             self.reader = threading.Thread(target=self._read, daemon=True)
             self.reader.start()
         except BaseException:
@@ -73,8 +60,6 @@ class External:
         except (BrokenPipeError, OSError):
             raise BotFault('crash') from None
         if not line:
-            if self.container and start and p.wait(timeout=5) == 125:
-                raise RuntimeError('Docker failed to launch. Check local images and file sharing.')
             raise BotFault('crash')
         if len(line) > 2048:
             raise BotFault('illegal')
@@ -109,13 +94,14 @@ class External:
             try:
                 p.wait(timeout=1)
             except subprocess.TimeoutExpired:
-                if self.container:
-                    subprocess.run(['docker', 'rm', '-f', self.container], timeout=10,
-                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
                 if p.poll() is None:
                     p.kill()
                 p.wait(timeout=5)
-            self.reader.join(timeout=1)
-            if not self.reader.is_alive():
+            if self.release_job:
+                self.release_job()
+                self.release_job = None
+            if self.reader:
+                self.reader.join(timeout=1)
+            if not self.reader or not self.reader.is_alive():
                 p.stdout.close()
         self.tmp.cleanup()

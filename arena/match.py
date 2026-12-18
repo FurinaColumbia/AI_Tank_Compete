@@ -27,7 +27,7 @@ def state_hash(g):
                    g.drops, g.events, g.outcome, g.reason, g.fired, g.ricochets, g.collected])
 
 
-def play(specs, seed, kind, swap=False, image=None, debug=False):
+def play(specs, seed, kind, swap=False, debug=False):
     g = Game(seed, kind)
     order = specs[::-1] if swap else specs
     bots, faults, trace = [], [None, None], bytearray()
@@ -36,7 +36,7 @@ def play(specs, seed, kind, swap=False, image=None, debug=False):
     ai_seed = int(hashlib.sha256(f'pilots/1/{seed}'.encode()).hexdigest()[:8], 16)
     try:
         for i, spec in enumerate(order):
-            bot = Sparring(spec) if spec in LEVELS else External(spec, image, debug)
+            bot = Sparring(spec) if spec in LEVELS else External(spec, debug)
             bots.append(bot)
             try:
                 bot.reset(g.setup(i), ai_seed)
@@ -75,10 +75,10 @@ def play(specs, seed, kind, swap=False, image=None, debug=False):
 
 
 def pair(job):
-    index, specs, seed, image, debug = job
+    index, specs, seed, debug = job
     records = []
     for swap in (False, True):
-        r = play(specs, seed, family(index), swap, image, debug)
+        r = play(specs, seed, family(index), swap, debug)
         r['id'] = index*2+1+int(swap)
         records.append(r)
     return records

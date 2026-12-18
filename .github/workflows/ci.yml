@@ -1,4 +1,4 @@
-name: Arena checks
+name: Windows arena checks
 on:
   push:
   pull_request:
@@ -8,12 +8,8 @@ permissions:
 env:
   PYTHONUTF8: '1'
 jobs:
-  practice:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, ubuntu-24.04]
-    runs-on: ${{ matrix.os }}
+  windows:
+    runs-on: windows-latest
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v5
@@ -24,8 +20,7 @@ jobs:
           python-version: '3.13.9'
       - run: python -V
       - run: python -m unittest discover -s tests -v
-      - if: runner.os == 'Windows'
-        name: Verify Windows quick start without opening a browser
+      - name: Test QuickStart.cmd without opening a browser
         shell: cmd
         run: call QuickStart.cmd --check
       - run: python compete.py kit
@@ -34,45 +29,33 @@ jobs:
         run: |
           python compete.py check-kit
           python compete.py practice --a bot.py --b easy --maps 1 --trust-local
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $result = Get-ChildItem results/*/summary.json | Get-Content -Raw | ConvertFrom-Json
+          if (($result.results.players.faults | Measure-Object -Sum).Sum -ne 0) { throw "Template failed" }
       - run: python compete.py practice --a hard --b medium --maps 100 --jobs 4 --out out/demo
       - run: python compete.py verify out/demo
       - uses: actions/upload-artifact@v4
         with:
-          name: practice-${{ matrix.os }}
+          name: windows-practice
           path: |
             out/demo/index.html
             out/demo/summary.json
             out/player_kit.zip
-      - if: runner.os == 'Linux'
-        name: Check offline replay in Chrome
+      - name: Check offline replay in Chrome on Windows
         run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends fonts-noto-cjk
-          fc-match -f '%{family}' ':lang=zh-cn' | grep -i Noto
           python -m pip install playwright==1.51.0
           python tests/browser_check.py out/demo/index.html
-      - if: runner.os == 'Linux'
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
           name: browser-checks
           path: out/*.png
-  isolated:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 8
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@v6
-        with:
-          python-version: '3.13.9'
-      - run: docker pull python:3.13.9-slim
-      - name: Test two isolated template processes
+      - name: Test the sealed submission path using two copies of the public template
         run: |
-          python - <<'PY'
-          from arena.match import play, replay
-          record = play(['player_kit/bot_template.py'] * 2, 5, 'mixed', image='python:3.13.9-slim')
-          assert not any(record['faults']), record['faults']
-          replay(record, False)
-          print('Isolated template game OK')
-          PY
+          python compete.py plan out/smoke
+          python compete.py seal out/smoke player_kit/bot_template.py player_kit/bot_template.py
+          python compete.py official out/smoke --name-a TemplateA --name-b TemplateB --trust-local --jobs 3 --out out/dryrun
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          python compete.py verify out/dryrun
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $result = Get-Content out/dryrun/summary.json -Raw | ConvertFrom-Json
+          if (($result.results.players.faults | Measure-Object -Sum).Sum -ne 0) { throw "Template failed" }

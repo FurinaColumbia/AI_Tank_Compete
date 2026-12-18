@@ -8,7 +8,6 @@ from pathlib import Path
 import platform
 import random
 import secrets
-import shutil
 import subprocess
 import sys
 from time import perf_counter
@@ -151,36 +150,33 @@ def official(args):
     specs = [str(folder/'sealed'/p) for p in ('A.py','B.py')]
     if sealed['version'] != version() or sealed['sha256'] != list(map(fingerprint, specs)):
         raise ValueError('Seal mismatch')
-    if not shutil.which('docker'):
-        raise ValueError('Official mode requires Docker with a local python:3.13.9-slim image')
-    image = subprocess.check_output(['docker','image','inspect','python:3.13.9-slim',
-                                     '--format','{{.Id}}'], text=True).strip()
-    if not image.startswith('sha256:'):
-        raise ValueError('Expected a pinned local image')
-    # Test the mount, interpreter, worker and protocol before evaluating any submission.
+    if not args.trust_local:
+        raise ValueError('Review both submitted files before using --trust-local')
+    # Check the worker, protocol and native resource limits with a known program first.
     from arena.external import External
     import engine.simulation as sim
-    worker = External(ROOT/'player_kit/bot_template.py', image)
+    worker = External(ROOT/'player_kit/bot_template.py')
     try:
         game = sim.Game(5)
         worker.reset(game.setup(0), 7)
         worker.decide(game.observe(0))
     finally:
         worker.close()
-    meta = dict(commitment=digest(data), seal=sealed, image=image,
+    meta = dict(commitment=digest(data), seal=sealed, runtime=platform.system(),
+                windows_job_limit_mib=256 if sys.platform == 'win32' else None,
                 channels=['GPT • 待核实', '阿里云百炼 Token Plan • 用户提供'],
                 identity_verified=False)
-    out = run_series(specs, data['seeds'], [args.name_a, args.name_b], '正式赛', args, image, meta)
+    out = run_series(specs, data['seeds'], [args.name_a, args.name_b], '正式赛', args, meta)
     write_new(out/'reveal.json', data)
 
 
-def run_series(specs, seeds, titles, label, args, image=None, extra=None):
+def run_series(specs, seeds, titles, label, args, extra=None):
     path = Path(args.out or ('results/'+now()))
     if path.exists() and (not path.is_dir() or any(path.iterdir())):
         raise ValueError('Output directory must be empty. Choose --out with a new path.')
     path.mkdir(parents=True, exist_ok=True)
     signatures = list(map(fingerprint, specs))
-    jobs = [(k, specs, seed, image, getattr(args,'debug',False)) for k,seed in enumerate(seeds)]
+    jobs = [(k, specs, seed, getattr(args,'debug',False)) for k,seed in enumerate(seeds)]
     start = perf_counter()
     if args.jobs > 1:
         with ProcessPoolExecutor(max_workers=min(len(jobs), args.jobs)) as pool:
@@ -239,7 +235,7 @@ def cli():
     practice.add_argument('--maps', default=10, type=positive)
     practice.add_argument('--seed', default=3107, type=int)
     practice.add_argument('--debug', action='store_true', help='Show local bot stderr')
-    practice.add_argument('--trust-local', action='store_true', help='Allow running local Python files without Docker')
+    practice.add_argument('--trust-local', action='store_true', help='Run reviewed local Python files')
     kit = sub.add_parser('kit', help='Create reproducible player kit')
     kit.add_argument('--out', default='out/player_kit.zip')
     sub.add_parser('check-kit')
@@ -249,7 +245,8 @@ def cli():
     lock.add_argument('folder')
     lock.add_argument('a')
     lock.add_argument('b')
-    off = sub.add_parser('official', help='200 games, Docker required')
+    off = sub.add_parser('official', help='200 games using sealed local Python files')
+    off.add_argument('--trust-local', action='store_true', help='Run both reviewed submissions locally')
     off.add_argument('folder')
     off.add_argument('--name-a', default='GPT 6.2 Sol High')
     off.add_argument('--name-b', default='DeepSeek V4.1 Flash 1214 Max')
