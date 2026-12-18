@@ -17,7 +17,7 @@ WALL, START_WALL = .30, 15.
 
 class External:
     def __init__(self, path, debug=False):
-        self.tmp = tempfile.TemporaryDirectory(prefix='prism-bot-')
+        self.tmp = tempfile.TemporaryDirectory(prefix='tank-bot-')
         self.proc = self.release_job = self.reader = None
         folder = Path(self.tmp.name).resolve()
         try:

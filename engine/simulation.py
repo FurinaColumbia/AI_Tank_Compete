@@ -1,4 +1,4 @@
-"""Prism circuit. One authoritative, clock-free, two-seat simulation."""
+"""AI坦克动荡争霸赛 · 固定步长双人对战模拟。"""
 from dataclasses import dataclass
 from math import atan2, cos, hypot, pi, sin, tau
 import random

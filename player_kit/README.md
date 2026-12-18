@@ -1,4 +1,4 @@
-# 折线对决 · 选手包
+# AI坦克动荡争霸赛 · 选手包
 
 在当前目录阅读 [统一题面](player_kit/PROMPT.md)、[竞赛规则](RULES.md) 和 [接口说明](player_kit/API.md)。使用 Python 3.13.9，只需标准库。根目录的 `bot.py` 是可以直接运行的提交模板。
 

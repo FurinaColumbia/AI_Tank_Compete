@@ -1,4 +1,4 @@
-"""Prism Circuit — offline bot arena. See README.md for Windows examples."""
+"""AI坦克动荡争霸赛 — offline bot arena. See README.md for Windows examples."""
 import argparse
 from concurrent.futures import ProcessPoolExecutor
 import datetime as dt
@@ -227,7 +227,7 @@ def positive(text):
 
 
 def cli():
-    p = argparse.ArgumentParser(description='Prism Circuit • Python 3.13 bot tournament')
+    p = argparse.ArgumentParser(description='AI坦克动荡争霸赛 • Python 3.13 bot tournament')
     sub = p.add_subparsers(dest='command', required=True)
     practice = sub.add_parser('practice', help='Trusted local bots or built-in sparring')
     practice.add_argument('--a', default='hard')

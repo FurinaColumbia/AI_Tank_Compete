@@ -15,6 +15,8 @@ def main():
         errors = []
         page.on('pageerror', lambda err: errors.append(str(err)))
         page.goto(path.as_uri())
+        assert page.title().startswith('AI坦克动荡争霸赛')
+        assert page.locator('.brand').inner_text().strip() == 'AI坦克动荡争霸赛'
         page.screenshot(path=output/'desktop.png')
         page.click('#start')
         assert page.input_value('#seek') == '0'
@@ -46,6 +48,7 @@ def main():
             page.wait_for_timeout(100)
             page.screenshot(path=output/f'width-{w}.png')
             assert page.evaluate("document.body.scrollWidth") <= w
+            assert page.locator('.brand').bounding_box()['height'] <= 55
         assert not errors, errors
         browser.close()
         print('12 replays, controls, filters, analysis and 5 viewports OK')

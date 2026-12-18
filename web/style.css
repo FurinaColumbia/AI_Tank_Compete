@@ -116,7 +116,7 @@ td:nth-child(3),th:nth-child(3){color:var(--b)}
  .controls{padding:0 10px 8px}#advance{padding:0 3px}#time{font-size:11px;margin-left:4px}#speed{padding:4px 2px;font-size:12px}
  .chart,.tables>div{padding:15px}nav{gap:10px}.brand{font-size:17px;gap:7px}#legend{font-size:12px}
 }
-@media(max-width:410px){#start{display:none}.top{gap:5px}.numbers{gap:5px}.player small{max-width:104px}.row{padding:10px}}
+@media(max-width:410px){.brand{font-size:15px;letter-spacing:0}nav{font-size:13px;white-space:nowrap;gap:6px}#start{display:none}.top{gap:5px}.numbers{gap:5px}.player small{max-width:104px}.row{padding:10px}}
 
 #sizes :is(td,th):first-child{width:20%}
 #sizes :is(td,th){color:var(--ink)}
